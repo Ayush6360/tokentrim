@@ -44,8 +44,7 @@ describe("costWithPlan", () => {
   });
 });
 
-// Remove .skip once applyBatch is written (see the TODO in levers.ts).
-describe.skip("batch lever", () => {
+describe("batch lever", () => {
   it("discounts only the batched share", () => {
     expect(applyBatch(100, 0.4, 0.5)).toBeCloseTo(80);
   });

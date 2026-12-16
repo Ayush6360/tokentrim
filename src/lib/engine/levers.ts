@@ -67,18 +67,17 @@ export function inputCost(
 /**
  * Apply the batch discount to `share` of a cost.
  *
- * TODO(Ayush): write this one. Guidance:
  *   - `cost` is what these requests cost without batching.
  *   - `share` (0-1) of them go through the batch API; the rest stay at full price.
  *   - The batched part costs `multiplier` times as much (0.5 = half price).
- *   - If `multiplier` is null, the provider has no batch tier: return `cost` unchanged.
+ *   - If `multiplier` is null, the provider has no batch tier: cost is unchanged.
  *   Example: cost 100, share 0.4, multiplier 0.5 -> 60 full-price + 40 * 0.5 = 80.
- * Then remove the `.skip` from the batch tests in levers.test.ts.
  */
 export function applyBatch(cost: number, share: number, multiplier: number | null): number {
-  void share;
-  void multiplier;
-  return cost;
+  if (multiplier === null) return cost;
+  const fullPrice = cost * (1 - share);
+  const batched = cost * share * multiplier;
+  return fullPrice + batched;
 }
 
 /** Cost of `requests` requests of this line's shape, served by `price`, with cache and batch. */
