@@ -22,6 +22,11 @@ export interface ModelPrice {
   cacheWrite: number | null;
   /** Batch multiplier on input and output (0.5 = 50% off). null = no batch tier. */
   batchMultiplier: number | null;
+  /**
+   * false = a batched request pays the batch rate on all input, with no cache discount on top
+   * (Groq works this way). Leave out when the two discounts stack, which is the usual case.
+   */
+  batchStacksWithCache?: boolean;
   sourceUrl: string;
   /** Date (YYYY-MM-DD) a person checked this price on `sourceUrl`. null = not verified yet. */
   checkedOn: string | null;

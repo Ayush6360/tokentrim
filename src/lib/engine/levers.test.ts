@@ -57,4 +57,17 @@ describe("batch lever", () => {
     // half the requests at half price: 20 + 10 = 30
     expect(costWithPlan(LINE, BIG, { batchShare: 0.5 })).toBeCloseTo(30);
   });
+
+  it("stacks with caching by default", () => {
+    // all cached (33.3, see caching test), all batched at half price -> 16.65
+    const plan = { cache: { cacheableShare: 0.5, hitRate: 0.8 }, batchShare: 1 };
+    expect(costWithPlan(LINE, BIG, plan)).toBeCloseTo(16.65);
+  });
+
+  it("drops the cache discount for batched requests when the provider does not stack them", () => {
+    const groqLike = { ...BIG, batchStacksWithCache: false };
+    const plan = { cache: { cacheableShare: 0.5, hitRate: 0.8 }, batchShare: 0.5 };
+    // half at the cached price (33.3 / 2) + half at the plain price, batched (40 / 2 * 0.5)
+    expect(costWithPlan(LINE, groqLike, plan)).toBeCloseTo(16.65 + 10);
+  });
 });

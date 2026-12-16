@@ -82,9 +82,16 @@ export function applyBatch(cost: number, share: number, multiplier: number | nul
 
 /** Cost of `requests` requests of this line's shape, served by `price`, with cache and batch. */
 function segmentCost(requests: number, line: UsageLine, price: ModelPrice, plan: LeverPlan): number {
-  const input = inputCost(requests * line.avgInputTokens, price, plan.cache);
   const output = (requests * line.avgOutputTokens * price.output) / PER_MILLION;
-  return applyBatch(input + output, plan.batchShare ?? 0, price.batchMultiplier);
+  const withCache = inputCost(requests * line.avgInputTokens, price, plan.cache) + output;
+  const batchShare = plan.batchShare ?? 0;
+
+  if (price.batchStacksWithCache === false && price.batchMultiplier !== null) {
+    // Batched requests lose the cache discount, so they start from the no-cache cost.
+    const noCache = inputCost(requests * line.avgInputTokens, price, undefined) + output;
+    return withCache * (1 - batchShare) + noCache * batchShare * price.batchMultiplier;
+  }
+  return applyBatch(withCache, batchShare, price.batchMultiplier);
 }
 
 /** Monthly cost of a workload line on `current` with every lever in `plan` applied together. */
