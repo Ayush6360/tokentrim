@@ -23,5 +23,6 @@ export interface ModelPrice {
   /** Batch multiplier on input and output (0.5 = 50% off). null = no batch tier. */
   batchMultiplier: number | null;
   sourceUrl: string;
-  checkedOn: string; // YYYY-MM-DD
+  /** Date (YYYY-MM-DD) a person checked this price on `sourceUrl`. null = not verified yet. */
+  checkedOn: string | null;
 }
