@@ -13,3 +13,10 @@
 **Learned:** Savings from different levers can't just be added up, because each lever shrinks the bill the next one works on. Computing one cost with all levers on, then crediting levers one at a time in a fixed order, avoids double counting. Also, batch and cache discounts stack on most providers but not on Groq.
 **Stuck on:** Nothing blocking. The Day 1 OpenAI question is solved: the half-price table is the Batch tab. Google has moved to Gemini 4, so the Day 1 draft's Gemini models were out of date.
 **Tomorrow:** Workload form (multiple lines, saved in localStorage), results page with headline numbers, per-line table, top-3 comparison and a lever chart.
+
+## Day 3 — 2026-12-18
+**Hours worked:** 3
+**Shipped today:** The input form and results page. The form takes several workload lines (model, requests, tokens, plus how much of the prompt repeats, how much can wait 24h, and how many requests are simple) and is saved in the browser so it survives a refresh. Results update live: spend now vs after, monthly and yearly saving, a bar chart of savings by lever, a per-workload table explaining each change, and the 3 cheapest same-size models at other providers. Added a "what if usage grows" slider, an opt-in downgrade with a quality warning, and an opt-in commit discount. Wrote ARCHITECTURE.md.
+**Learned:** Reading localStorage in useEffect causes a hydration mismatch and trips the new React lint rule; useSyncExternalStore with a server snapshot solves both. Saved data should be validated with zod on the way back in, because it can be stale or broken.
+**Stuck on:** Nothing blocking. The customer conversations shaped the settings: all three people worried about quality, so downgrades are off by default and every switch says to test quality first.
+**Tomorrow:** Plain-English intake: an LLM turns a description into form values, with zod validation, "inferred" badges, a timeout and fallback, and rate and spend limits.
