@@ -16,6 +16,8 @@ For each line:
 - label: a short name in plain words.
 - modelId: the closest match from this list, or null if the description gives no hint about the model. Map loose names to the list (for example "GPT", "ChatGPT" or "OpenAI" with no size hint means the mid model of that provider).
 ${modelList}
+- taskType: chat, extraction (classification, tagging, pulling fields out of text), summarisation, code, rag (answering questions from documents), or agentic (multi-step work with tools).
+- quality: "frontier" only if they say quality is critical or must not drop, "cheapest" only if they say cost matters most, otherwise null.
 - requestsPerMonth: convert per-day figures by multiplying by 30 and per-week figures by 4.3.
 - avgInputTokens / avgOutputTokens: tokens, not words or characters. One page of text is about 500 tokens; one word is about 1.3 tokens.
 - cacheableShare: share (0 to 1) of each request's input that is identical every time, such as a fixed system prompt or the same reference document.

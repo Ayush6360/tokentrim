@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { MODELS } from "@/lib/pricing/models";
+import { QUALITY_LEVELS, TASK_TYPES } from "@/lib/quality/tiers";
 import { GUESSABLE_FIELDS } from "@/lib/workload";
 
 /*
@@ -21,6 +22,16 @@ export const intakeLineSchema = z.object({
     .enum(MODEL_IDS)
     .nullable()
     .describe("Closest model from the list, or null if the description gives no hint"),
+  taskType: z
+    .enum(TASK_TYPES)
+    .nullable()
+    .describe(
+      "What the workload does: chat, extraction (incl. classification/tagging), summarisation, code, rag, agentic",
+    ),
+  quality: z
+    .enum(QUALITY_LEVELS)
+    .nullable()
+    .describe("frontier if they say quality is critical, cheapest if they say cost matters most, else null"),
   requestsPerMonth: z.number().nullable().describe("Requests per month, or null if unknown"),
   avgInputTokens: z.number().nullable().describe("Average input tokens per request, or null if unknown"),
   avgOutputTokens: z.number().nullable().describe("Average output tokens per request, or null if unknown"),

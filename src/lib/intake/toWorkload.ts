@@ -12,6 +12,8 @@ import type { IntakeLine, IntakeOutput } from "./schema";
 
 const DEFAULTS = {
   modelId: "gpt-6.2-sol",
+  taskType: "chat",
+  quality: "good_enough",
   requestsPerMonth: 10_000,
   avgInputTokens: 1_000,
   avgOutputTokens: 300,
@@ -20,7 +22,10 @@ const DEFAULTS = {
   routableShare: 0,
 } satisfies Record<GuessableField, string | number>;
 
-const LIMITS: Record<Exclude<GuessableField, "modelId">, number> = {
+/** Fields that are picked from a list rather than typed as numbers. */
+const CHOICE_FIELDS = new Set<GuessableField>(["modelId", "taskType", "quality"]);
+
+const LIMITS: Record<Exclude<GuessableField, "modelId" | "taskType" | "quality">, number> = {
   requestsPerMonth: 10_000_000_000,
   avgInputTokens: 2_000_000,
   avgOutputTokens: 1_000_000,
@@ -40,10 +45,10 @@ export function toWorkloadLine(input: IntakeLine, id: string): WorkloadLine {
     if (value === null) {
       line[field] = DEFAULTS[field];
       inferred.add(field);
-    } else if (field === "modelId") {
+    } else if (CHOICE_FIELDS.has(field)) {
       line[field] = value;
     } else {
-      const max = LIMITS[field];
+      const max = LIMITS[field as keyof typeof LIMITS];
       const n = clamp(value as number, 0, max);
       // Whole numbers for counts, two decimals for shares.
       line[field] = max === 1 ? Math.round(n * 100) / 100 : Math.round(n);

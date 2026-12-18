@@ -12,6 +12,8 @@ import { toWorkloadLine } from "./toWorkload";
 const goodLine: IntakeLine = {
   label: "Support bot",
   modelId: "gpt-6.2-sol",
+  taskType: "chat",
+  quality: "good_enough",
   requestsPerMonth: 90_000,
   avgInputTokens: 1_500,
   avgOutputTokens: 250,
@@ -23,12 +25,20 @@ const goodLine: IntakeLine = {
 const goodOutput: IntakeOutput = { lines: [goodLine], note: "Assumed a fixed system prompt." };
 
 function reply(output: unknown, stopReason = "end_turn"): ModelReply {
-  return { output: output as IntakeOutput, stopReason, model: "claude-opus-5-5", inputTokens: 2_000, outputTokens: 400 };
+  return {
+    output: output as IntakeOutput,
+    stopReason,
+    model: "claude-opus-5-5",
+    inputTokens: 2_000,
+    outputTokens: 400,
+  };
 }
-const fakeCaller = (r: ModelReply | Error): ModelCaller => async () => {
-  if (r instanceof Error) throw r;
-  return r;
-};
+const fakeCaller =
+  (r: ModelReply | Error): ModelCaller =>
+  async () => {
+    if (r instanceof Error) throw r;
+    return r;
+  };
 let n = 0;
 const makeId = () => `id-${++n}`;
 
