@@ -68,7 +68,7 @@ export function IntakeBox({ onLines }: { onLines: (lines: WorkloadLine[]) => voi
           {status.kind === "loading" ? "Reading…" : "Fill the form for me"}
         </button>
         <span className="text-xs text-zinc-500">
-          {text.length}/{MAX_DESCRIPTION_CHARS}. Replaces the lines below. Sent to an AI model to read; we don't store it.
+          {text.length}/{MAX_DESCRIPTION_CHARS}. Replaces the lines below. Sent to an AI model to read; we don&apos;t store it.
         </span>
       </div>
       <p aria-live="polite" className="text-sm">
