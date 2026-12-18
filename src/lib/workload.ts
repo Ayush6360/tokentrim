@@ -11,6 +11,18 @@ import { MODELS } from "@/lib/pricing/models";
 
 const share = z.number().min(0).max(1);
 
+/** Form fields that the plain-English intake can fill in by guessing. */
+export const GUESSABLE_FIELDS = [
+  "modelId",
+  "requestsPerMonth",
+  "avgInputTokens",
+  "avgOutputTokens",
+  "cacheableShare",
+  "batchableShare",
+  "routableShare",
+] as const;
+export type GuessableField = (typeof GUESSABLE_FIELDS)[number];
+
 export const lineSchema = z.object({
   id: z.string().min(1),
   label: z.string().max(80),
@@ -24,6 +36,8 @@ export const lineSchema = z.object({
   batchableShare: share,
   /** Share of requests simple enough for the provider's small model. */
   routableShare: share,
+  /** Fields filled in by a guess (plain-English intake), shown with an "inferred" badge until edited. */
+  inferred: z.array(z.enum(GUESSABLE_FIELDS)).optional(),
 });
 
 export const settingsSchema = z.object({
