@@ -20,3 +20,10 @@
 **Learned:** Reading localStorage in useEffect causes a hydration mismatch and trips the new React lint rule; useSyncExternalStore with a server snapshot solves both. Saved data should be validated with zod on the way back in, because it can be stale or broken.
 **Stuck on:** Nothing blocking. The customer conversations shaped the settings: all three people worried about quality, so downgrades are off by default and every switch says to test quality first.
 **Tomorrow:** Plain-English intake: an LLM turns a description into form values, with zod validation, "inferred" badges, a timeout and fallback, and rate and spend limits.
+
+## Day 4 — 2026-12-19
+**Hours worked:** 3
+**Shipped today:** Plain-English intake. A visitor describes their usage in a sentence or two and an LLM fills in the form. Guessed values get an "inferred" badge until the user edits them. The `/api/intake` route checks input length (10 to 2,000 characters), rate limits each IP (5 a minute, 30 a day), stops at a daily spend cap, and times out after 20 seconds. Any failure shows a friendly message and leaves the manual form as it was. The model's JSON is clamped and validated with the same zod schema as the form. Gemini 3.5 Flash-Lite (free tier) is the default and Claude is an option, picked by which key is set. Wrote PROMPTS.md. Tests use a fake LLM, so they are free and cover every failure case.
+**Learned:** Structured outputs guarantee the shape of the JSON, not sensible values, so the app still has to check ranges itself. Keeping the route logic out of the Next.js file made it easy to unit test.
+**Stuck on:** I can't pay for an Anthropic key, so I added Gemini's free tier. On the free tier Google may use prompts to improve its products, so the box says text is sent to an AI model.
+**Tomorrow:** Save reports in Supabase, email them with Resend, a share link without personal data, OG image, deploy on Vercel, Lighthouse. Docs: GTM, unit economics, landing copy, metrics.
