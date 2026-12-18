@@ -3,6 +3,7 @@
 import { MODELS } from "@/lib/pricing/models";
 import type { ProviderId } from "@/lib/pricing/types";
 import { clamp } from "@/lib/format";
+import { QUALITY_LABELS, QUALITY_LEVELS, TASK_LABELS, TASK_TYPES } from "@/lib/quality/tiers";
 import type { GuessableField, Settings, WorkloadLine } from "@/lib/workload";
 import { InferredBadge } from "./IntakeBox";
 
@@ -132,6 +133,42 @@ export function WorkloadForm(props: Props) {
               </select>
             </label>
 
+            <label className="flex flex-col gap-1 text-xs font-medium text-zinc-600 dark:text-zinc-400">
+              <span>
+                Task type
+                {guessed("taskType") && <InferredBadge />}
+              </span>
+              <select
+                className={inputClass}
+                value={line.taskType}
+                onChange={(e) => set({ taskType: e.target.value as WorkloadLine["taskType"] })}
+              >
+                {TASK_TYPES.map((t) => (
+                  <option key={t} value={t}>
+                    {TASK_LABELS[t]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1 text-xs font-medium text-zinc-600 sm:col-span-2 dark:text-zinc-400">
+              <span>
+                Quality you need
+                {guessed("quality") && <InferredBadge />}
+              </span>
+              <select
+                className={inputClass}
+                value={line.quality}
+                onChange={(e) => set({ quality: e.target.value as WorkloadLine["quality"] })}
+              >
+                {QUALITY_LEVELS.map((q) => (
+                  <option key={q} value={q}>
+                    {QUALITY_LABELS[q]}
+                  </option>
+                ))}
+              </select>
+              <span className="font-normal text-zinc-500">We only suggest models that meet this for the task.</span>
+            </label>
+
             <NumberField
               label="Requests per month"
               inferred={guessed("requestsPerMonth")}
@@ -203,18 +240,10 @@ export function WorkloadForm(props: Props) {
         <label className="flex items-center gap-2 text-sm">
           <input
             type="checkbox"
-            checked={settings.allowDowngrade}
-            onChange={(e) => props.onSettingsChange({ ...settings, allowDowngrade: e.target.checked })}
-          />
-          Suggest moving to a smaller model (one tier down, same provider). Check quality on your own tests first.
-        </label>
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
             checked={settings.commitDiscount}
             onChange={(e) => props.onSettingsChange({ ...settings, commitDiscount: e.target.checked })}
           />
-          Include a 20% committed-spend discount (negotiated with the provider, not a list price)
+          Add Meterline committed capacity (we assume a flat 20% off list price)
         </label>
         <label className="flex flex-col gap-1 text-sm">
           <span>

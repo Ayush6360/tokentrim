@@ -3,11 +3,11 @@ import type { LeverName } from "@/lib/engine/waterfall";
 import { LEVER_ORDER } from "@/lib/engine/waterfall";
 
 export const LEVER_LABELS: Record<LeverName, string> = {
-  downgrade: "Smaller model",
+  downgrade: "Cheaper model that meets your quality need",
   routing: "Route simple requests",
   cache: "Prompt caching",
   batch: "Batch API",
-  commit: "Commit discount",
+  commit: "Meterline commitment (20%)",
 };
 
 /** Horizontal bars, one per lever, sized by monthly dollars saved. Plain divs: no chart library needed. */

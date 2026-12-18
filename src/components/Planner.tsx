@@ -6,6 +6,7 @@ import { newLine, type Workload } from "@/lib/workload";
 import { getServerSnapshot, getSnapshot, resetWorkload, saveWorkload, subscribe } from "@/lib/workloadStore";
 import { IntakeBox } from "./IntakeBox";
 import { Results } from "./Results";
+import { ReviewPanel } from "./ReviewPanel";
 import { WorkloadForm } from "./WorkloadForm";
 
 /**
@@ -21,7 +22,7 @@ export function Planner() {
   return (
     <div className="grid gap-10 lg:grid-cols-2">
       <div className="flex flex-col gap-6">
-        <IntakeBox onLines={(lines) => update({ lines })} />
+        <IntakeBox onLines={(lines) => update({ lines, reviewPending: true })} />
         <WorkloadForm
           lines={workload.lines}
           settings={workload.settings}
@@ -32,7 +33,11 @@ export function Planner() {
           onReset={resetWorkload}
         />
       </div>
-      <Results report={report} growth={workload.settings.growth} />
+      {workload.reviewPending ? (
+        <ReviewPanel lines={workload.lines.length} onConfirm={() => update({ reviewPending: false })} />
+      ) : (
+        <Results report={report} growth={workload.settings.growth} />
+      )}
     </div>
   );
 }

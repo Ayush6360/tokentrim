@@ -1,5 +1,7 @@
+import { reasonFor, tradeOff } from "@/lib/engine/reason";
 import { CACHE_HIT_RATE, type LineReport, type Report } from "@/lib/engine/report";
 import { money, percent } from "@/lib/format";
+import { QUALITY_LABELS, TASK_LABELS, TIER_LABELS } from "@/lib/quality/tiers";
 import { LeverChart } from "./LeverChart";
 
 /** Plain-English list of what the plan changes for one line, with the quality caveats people asked for. */
@@ -7,10 +9,12 @@ function changes(l: LineReport): string[] {
   const out: string[] = [];
   const { plan, current } = l;
   if (plan.downgradeTo) {
-    out.push(`Move to ${plan.downgradeTo.displayName} (${plan.downgradeTo.size}). Test quality first.`);
+    out.push(`Move to ${plan.downgradeTo.displayName}. Test quality on your own prompts first.`);
   }
   if (plan.routing) {
-    out.push(`Send ${percent(plan.routing.share)} of requests to ${plan.routing.to.displayName}. Test quality on those requests.`);
+    out.push(
+      `Send ${percent(plan.routing.share)} of requests to ${plan.routing.to.displayName}. Test quality on those requests.`,
+    );
   }
   if (plan.cache) {
     const model = plan.downgradeTo ?? current;
@@ -28,7 +32,8 @@ function changes(l: LineReport): string[] {
         : `Run ${percent(plan.batchShare)} of requests through the batch API.`,
     );
   }
-  if (plan.commitDiscount) out.push(`${percent(plan.commitDiscount)} committed-spend discount.`);
+  if (plan.commitDiscount)
+    out.push(`${percent(plan.commitDiscount)} off list with Meterline committed capacity (assumed).`);
   return out.length ? out : ["No changes suggested yet."];
 }
 
@@ -40,6 +45,33 @@ function Stat({ label, value, sub }: { label: string; value: string; sub?: strin
       {sub && <div className="text-xs text-zinc-500">{sub}</div>}
     </div>
   );
+}
+
+/** Over $1k/month: point to Meterline. Under $50: say so honestly instead of inventing savings. */
+function Callout({ report }: { report: Report }) {
+  if (report.saving > 1000) {
+    return (
+      <div className="rounded-lg border border-emerald-300 bg-emerald-50 p-4 text-sm dark:border-emerald-800 dark:bg-emerald-950/30">
+        <p className="font-semibold">You could save {money(report.saving * 12)} a year. Meterline can get you more.</p>
+        <p className="mt-1">
+          At this spend, Meterline&apos;s committed-use capacity typically adds about 20% off list on top of these
+          changes, and its routing gateway applies the model switches for you. Book a short call to see your numbers.
+        </p>
+      </div>
+    );
+  }
+  if (report.saving < 50) {
+    return (
+      <div className="rounded-lg border border-zinc-300 bg-zinc-50 p-4 text-sm dark:border-zinc-700 dark:bg-zinc-900">
+        <p className="font-semibold">Your setup is already efficient.</p>
+        <p className="mt-1">
+          We found less than $50 a month to save, and we won&apos;t invent more. Prices drop often, so leave your email
+          and we&apos;ll tell you when they do for your stack.
+        </p>
+      </div>
+    );
+  }
+  return null;
 }
 
 export function Results({ report, growth }: { report: Report; growth: number }) {
@@ -62,11 +94,15 @@ export function Results({ report, growth }: { report: Report; growth: number }) 
         />
       </div>
 
+      <Callout report={report} />
+
       <div className="flex flex-col gap-2">
         <h3 className="font-medium">Where the savings come from</h3>
         <LeverChart byLever={report.byLever} />
         <p className="text-xs text-zinc-500">
-          Each lever is counted on what is left after the ones above it, so the bars add up exactly to the total saving.
+          Levers are applied in this order: switch model, route simple requests, cache, batch, then commitment. Each one
+          is counted on what is left after the ones above it, so the bars add up exactly to the total. Model switches
+          come first because caching savings on a model you are about to leave are not real savings.
         </p>
       </div>
 
@@ -88,11 +124,15 @@ export function Results({ report, growth }: { report: Report; growth: number }) 
                   <td className="py-2 pr-3">
                     <div className="font-medium">{l.line.label || "Untitled"}</div>
                     <div className="text-xs text-zinc-500">{l.current.displayName}</div>
+                    <div className="text-xs text-zinc-500">
+                      {TASK_LABELS[l.line.taskType]} · {QUALITY_LABELS[l.line.quality]}
+                    </div>
                   </td>
                   <td className="py-2 pr-3 text-right tabular-nums">{money(l.waterfall.listCost)}</td>
                   <td className="py-2 pr-3 text-right tabular-nums">{money(l.waterfall.finalCost)}</td>
                   <td className="py-2 pr-3">
-                    <ul className="list-disc pl-4 text-xs">
+                    <p className="mb-1 text-sm">{reasonFor(l)}</p>
+                    <ul className="list-disc pl-4 text-xs text-zinc-600 dark:text-zinc-400">
                       {changes(l).map((c) => (
                         <li key={c}>{c}</li>
                       ))}
@@ -105,42 +145,42 @@ export function Results({ report, growth }: { report: Report; growth: number }) 
         </div>
       </div>
 
-      <div className="flex flex-col gap-2">
-        <h3 className="font-medium">Same-size models at other providers</h3>
+      <div className="flex flex-col gap-3">
+        <h3 className="font-medium">Top 3 options for each workload</h3>
         <p className="text-xs text-zinc-500">
-          List price for the same traffic, before any savings levers. Same size is not the same quality: run your
-          own evals before switching.
+          The cheapest models whose quality tier meets your requirement for that task, at list price before any lever.
+          Tiers come from public Arena leaderboard scores (see MODEL_TIERS.md). Run your own evals before switching.
         </p>
-        <div className="grid gap-3 sm:grid-cols-2">
-          {report.lines.map((l) => (
-            <div key={l.line.id} className="rounded-lg border border-zinc-200 p-3 text-sm dark:border-zinc-800">
-              <div className="mb-2 font-medium">
-                {l.line.label || "Untitled"}{" "}
-                <span className="font-normal text-zinc-500">
-                  now {l.current.displayName}, {money(l.waterfall.listCost)}
-                </span>
-              </div>
-              <ol className="flex flex-col gap-1">
-                {l.alternatives.map((a) => {
-                  const diff = a.monthlyCost - l.waterfall.listCost;
-                  return (
-                    <li key={a.model.id} className="flex justify-between gap-2">
-                      <span>{a.model.displayName}</span>
-                      <span className="tabular-nums">
-                        {money(a.monthlyCost)}{" "}
-                        <span className={diff < 0 ? "text-emerald-700 dark:text-emerald-400" : "text-zinc-500"}>
-                          {Math.abs(diff) < 0.005
-                            ? "(same price)"
-                            : `(${diff < 0 ? "−" : "+"}${money(Math.abs(diff))})`}
-                        </span>
-                      </span>
-                    </li>
-                  );
-                })}
-              </ol>
+        {report.lines.map((l) => (
+          <div key={l.line.id} className="overflow-x-auto rounded-lg border border-zinc-200 p-3 dark:border-zinc-800">
+            <div className="mb-2 text-sm font-medium">
+              {l.line.label || "Untitled"}{" "}
+              <span className="font-normal text-zinc-500">
+                now {l.current.displayName}, {money(l.waterfall.listCost)}
+              </span>
             </div>
-          ))}
-        </div>
+            <table className="w-full text-left text-xs">
+              <thead className="text-zinc-500">
+                <tr>
+                  <th className="py-1 pr-2 font-medium">Model</th>
+                  <th className="py-1 pr-2 text-right font-medium">Per month</th>
+                  <th className="py-1 pr-2 font-medium">Tier</th>
+                  <th className="py-1 font-medium">Trade-off</th>
+                </tr>
+              </thead>
+              <tbody>
+                {l.options.map((o) => (
+                  <tr key={o.model.id} className="border-t border-zinc-100 align-top dark:border-zinc-800">
+                    <td className="py-1 pr-2">{o.model.displayName}</td>
+                    <td className="py-1 pr-2 text-right tabular-nums">{money(o.monthlyCost)}</td>
+                    <td className="py-1 pr-2">{TIER_LABELS[o.tier]}</td>
+                    <td className="py-1">{tradeOff(o.model.id, l)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ))}
       </div>
     </section>
   );
