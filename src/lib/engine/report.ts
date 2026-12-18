@@ -1,5 +1,6 @@
 import { MODELS, getModel, modelFor } from "@/lib/pricing/models";
 import type { ModelPrice } from "@/lib/pricing/types";
+import { meetsRequirement, tierFor, type Tier } from "@/lib/quality/tiers";
 import type { Settings, Workload, WorkloadLine } from "@/lib/workload";
 import { monthlyListCost, type UsageLine } from "./currentCost";
 import type { LeverPlan } from "./levers";
@@ -8,9 +9,9 @@ import { LEVER_ORDER, savingsWaterfall, type LeverName, type Waterfall } from ".
 /*
  * Turns the whole form into the numbers the results page shows.
  *
- * For each line: build a lever plan from what the user told us, run the
- * savings waterfall, and find the 3 cheapest same-size models at other
- * providers. Then add the lines up. Because each line's waterfall steps add
+ * For each line: find the cheapest models whose quality tier for this task
+ * meets the user's requirement, build a lever plan, and run the savings
+ * waterfall. Then add the lines up. Because each line's waterfall steps add
  * up exactly, the per-lever totals across lines also add up exactly.
  */
 
@@ -18,9 +19,15 @@ import { LEVER_ORDER, savingsWaterfall, type LeverName, type Waterfall } from ".
 export const CACHE_HIT_RATE = 0.8;
 export const COMMIT_DISCOUNT = 0.2;
 
-export interface Alternative {
+/** Switching is only suggested when it saves at least this share of the line's list cost. */
+export const MIN_DOWNGRADE_SAVING = 0.05;
+
+export interface ModelOption {
   model: ModelPrice;
+  /** List price for this line's traffic on this model, before any lever. */
   monthlyCost: number;
+  /** Quality tier for this line's task type. */
+  tier: Tier;
 }
 
 export interface LineReport {
@@ -28,8 +35,8 @@ export interface LineReport {
   current: ModelPrice;
   plan: LeverPlan;
   waterfall: Waterfall;
-  /** Up to 3 same-size models at other providers, cheapest first, at list price. */
-  alternatives: Alternative[];
+  /** The 3 cheapest models that meet the line's quality requirement, cheapest first. */
+  options: ModelOption[];
 }
 
 export interface Report {
@@ -42,24 +49,34 @@ export interface Report {
   byLever: Record<LeverName, number>;
 }
 
-/** Same provider, one size smaller. undefined when there is no such model (e.g. DeepSeek has no mid). */
-export function oneTierDown(model: ModelPrice): ModelPrice | undefined {
-  if (model.size === "flagship") return modelFor(model.provider, "mid");
-  if (model.size === "mid") return modelFor(model.provider, "small");
-  return undefined;
+/** Every model that meets the line's quality requirement, cheapest first at list price. */
+export function qualifyingModels(line: WorkloadLine, use: UsageLine): ModelOption[] {
+  return MODELS.filter((m) => meetsRequirement(m.id, line.taskType, line.quality))
+    .map((model) => ({ model, monthlyCost: monthlyListCost(use, model), tier: tierFor(model.id, line.taskType) }))
+    .sort((a, b) => a.monthlyCost - b.monthlyCost);
+}
+
+/**
+ * The model to move the main traffic to: the cheapest one that meets the
+ * requirement, if it beats the current list price by MIN_DOWNGRADE_SAVING.
+ * Small gains are not worth a migration and a round of quality testing.
+ */
+export function downgradeTarget(line: WorkloadLine, use: UsageLine): ModelPrice | undefined {
+  const current = getModel(line.modelId);
+  const best = qualifyingModels(line, use)[0];
+  if (!best || best.model.id === current.id) return undefined;
+  const currentCost = monthlyListCost(use, current);
+  return best.monthlyCost <= currentCost * (1 - MIN_DOWNGRADE_SAVING) ? best.model : undefined;
 }
 
 export function planFor(line: WorkloadLine, settings: Settings): LeverPlan {
-  const current = getModel(line.modelId);
   const plan: LeverPlan = {};
+  const target = downgradeTarget(line, usage(line, settings.growth));
+  if (target) plan.downgradeTo = target;
 
-  if (settings.allowDowngrade) {
-    const lower = oneTierDown(current);
-    if (lower) plan.downgradeTo = lower;
-  }
-
-  const main = plan.downgradeTo ?? current;
-  const small = modelFor(current.provider, "small");
+  // Routing sends the simple share to the small model of whichever provider the main traffic is on.
+  const main = plan.downgradeTo ?? getModel(line.modelId);
+  const small = modelFor(main.provider, "small");
   if (line.routableShare > 0 && small && small.id !== main.id) {
     plan.routing = { to: small, share: line.routableShare };
   }
@@ -80,13 +97,6 @@ function usage(line: WorkloadLine, growth: number): UsageLine {
   };
 }
 
-function alternativesFor(current: ModelPrice, use: UsageLine): Alternative[] {
-  return MODELS.filter((m) => m.size === current.size && m.provider !== current.provider)
-    .map((model) => ({ model, monthlyCost: monthlyListCost(use, model) }))
-    .sort((a, b) => a.monthlyCost - b.monthlyCost)
-    .slice(0, 3);
-}
-
 export function buildReport(workload: Workload): Report {
   const { settings } = workload;
   const byLever = Object.fromEntries(LEVER_ORDER.map((l) => [l, 0])) as Record<LeverName, number>;
@@ -97,7 +107,7 @@ export function buildReport(workload: Workload): Report {
     const plan = planFor(line, settings);
     const waterfall = savingsWaterfall(use, current, plan);
     for (const step of waterfall.steps) byLever[step.lever] += step.saving;
-    return { line, current, plan, waterfall, alternatives: alternativesFor(current, use) };
+    return { line, current, plan, waterfall, options: qualifyingModels(line, use).slice(0, 3) };
   });
 
   const currentTotal = lines.reduce((s, l) => s + l.waterfall.listCost, 0);

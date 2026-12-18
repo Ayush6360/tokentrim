@@ -1,31 +1,50 @@
 import { describe, expect, it } from "vitest";
 import { getModel } from "@/lib/pricing/models";
 import { EXAMPLE_WORKLOAD, newLine, type Workload } from "@/lib/workload";
-import { buildReport, oneTierDown, planFor } from "./report";
+import { tierFor, requiredTier } from "@/lib/quality/tiers";
+import { buildReport, downgradeTarget, planFor } from "./report";
 
 const settings = EXAMPLE_WORKLOAD.settings;
 
 describe("planFor", () => {
-  it("does not downgrade unless the user allows it", () => {
-    const line = { ...newLine("a"), modelId: "claude-opus-5-5" };
-    expect(planFor(line, settings).downgradeTo).toBeUndefined();
-    expect(planFor(line, { ...settings, allowDowngrade: true }).downgradeTo?.id).toBe("claude-sonnet-5-5");
+  it("moves to the cheapest model whose tier meets the requirement", () => {
+    const line = { ...newLine("a"), modelId: "gpt-6.3-astra", taskType: "chat" as const, quality: "frontier" as const };
+    const target = planFor(line, settings).downgradeTo;
+    expect(target).toBeDefined();
+    expect(tierFor(target!.id, "chat")).toBe(1);
   });
 
-  it("skips the downgrade when the provider has no model one tier down", () => {
-    expect(oneTierDown(getModel("deepseek-v4-pro"))).toBeUndefined();
-    expect(oneTierDown(getModel("claude-haiku-5-5"))).toBeUndefined();
+  it("never suggests a model below the required tier", () => {
+    for (const quality of ["frontier", "good_enough", "cheapest"] as const) {
+      for (const taskType of ["chat", "extraction", "code", "agentic"] as const) {
+        const line = { ...newLine("a"), modelId: "gpt-6.3-astra", taskType, quality };
+        const target = planFor(line, settings).downgradeTo;
+        if (target) expect(tierFor(target.id, taskType)).toBeLessThanOrEqual(requiredTier(quality, taskType));
+      }
+    }
   });
 
-  it("routes to the provider's small model, but not when already on it", () => {
-    const line = { ...newLine("a"), modelId: "gpt-6.2-sol", routableShare: 0.3 };
-    expect(planFor(line, settings).routing?.to.id).toBe("gpt-6-luna");
-    expect(planFor({ ...line, modelId: "gpt-6-luna" }, settings).routing).toBeUndefined();
+  it("does not suggest a switch that saves less than 5%", () => {
+    // Claude Opus 5.5 is also frontier for chat, at the same list price as Gemini 4 Carbon: not worth a migration.
+    const line = { ...newLine("a"), modelId: "gemini-4-carbon", quality: "frontier" as const };
+    const use = { requestsPerMonth: 10_000, avgInputTokens: 1_000, avgOutputTokens: 200 };
+    expect(downgradeTarget(line, use)).toBeUndefined();
+  });
+
+  it("routes to the small model of the provider the main traffic ends up on", () => {
+    const line = { ...newLine("a"), modelId: "gpt-6.2-sol", quality: "frontier" as const, routableShare: 0.3 };
+    const plan = planFor(line, settings);
+    const main = plan.downgradeTo ?? getModel(line.modelId);
+    expect(plan.routing?.to.provider).toBe(main.provider);
+    expect(plan.routing?.to.size).toBe("small");
   });
 
   it("only adds the levers the user filled in", () => {
-    const plan = planFor(newLine("a"), settings);
-    expect(plan).toEqual({});
+    const line = { ...newLine("a"), modelId: "gpt-6.3-astra", quality: "frontier" as const };
+    const plan = planFor(line, settings);
+    expect(plan.routing).toBeUndefined();
+    expect(plan.cache).toBeUndefined();
+    expect(plan.batchShare).toBeUndefined();
   });
 });
 
@@ -48,14 +67,12 @@ describe("buildReport", () => {
     expect(buildReport(doubled).currentTotal).toBeCloseTo(report.currentTotal * 2, 6);
   });
 
-  it("lists up to 3 cheaper-first alternatives of the same size at other providers", () => {
+  it("lists up to 3 options that all meet the requirement, cheapest first", () => {
     for (const line of report.lines) {
-      expect(line.alternatives.length).toBeLessThanOrEqual(3);
-      for (const alt of line.alternatives) {
-        expect(alt.model.size).toBe(line.current.size);
-        expect(alt.model.provider).not.toBe(line.current.provider);
-      }
-      const costs = line.alternatives.map((a) => a.monthlyCost);
+      expect(line.options.length).toBeLessThanOrEqual(3);
+      for (const o of line.options)
+        expect(o.tier).toBeLessThanOrEqual(requiredTier(line.line.quality, line.line.taskType));
+      const costs = line.options.map((o) => o.monthlyCost);
       expect(costs).toEqual([...costs].sort((a, b) => a - b));
     }
   });
