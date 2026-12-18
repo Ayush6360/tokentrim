@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { MODELS } from "@/lib/pricing/models";
+import { QUALITY_LEVELS, TASK_TYPES } from "@/lib/quality/tiers";
 
 /*
  * The shape of what a user types into the form, and how we check it.
@@ -14,6 +15,8 @@ const share = z.number().min(0).max(1);
 /** Form fields that the plain-English intake can fill in by guessing. */
 export const GUESSABLE_FIELDS = [
   "modelId",
+  "taskType",
+  "quality",
   "requestsPerMonth",
   "avgInputTokens",
   "avgOutputTokens",
@@ -27,6 +30,10 @@ export const lineSchema = z.object({
   id: z.string().min(1),
   label: z.string().max(80),
   modelId: z.string().refine((id) => MODELS.some((m) => m.id === id), "Unknown model"),
+  /** Defaults keep reports saved before these fields existed working. */
+  taskType: z.enum(TASK_TYPES).default("chat"),
+  /** How much quality the user will trade for price; decides which cheaper models we may suggest. */
+  quality: z.enum(QUALITY_LEVELS).default("good_enough"),
   requestsPerMonth: z.number().min(0).max(10_000_000_000),
   avgInputTokens: z.number().min(0).max(2_000_000),
   avgOutputTokens: z.number().min(0).max(1_000_000),
@@ -41,8 +48,6 @@ export const lineSchema = z.object({
 });
 
 export const settingsSchema = z.object({
-  /** Suggest moving the main traffic one tier down at the same provider. Off by default: it can cost quality. */
-  allowDowngrade: z.boolean(),
   /** Include a 20% committed-spend discount. It must be negotiated, so it is opt-in. */
   commitDiscount: z.boolean(),
   /** Usage multiplier for "what if we grow?" (1 = today). */
@@ -53,6 +58,8 @@ export const workloadSchema = z.object({
   version: z.literal(1),
   lines: z.array(lineSchema).min(1).max(20),
   settings: settingsSchema,
+  /** True after the AI fills the form: the user checks the values before any cost is shown. */
+  reviewPending: z.boolean().optional(),
 });
 
 export type WorkloadLine = z.infer<typeof lineSchema>;
@@ -66,6 +73,8 @@ export const EXAMPLE_WORKLOAD: Workload = {
       id: "support-bot",
       label: "Support chatbot",
       modelId: "gpt-6.2-sol",
+      taskType: "chat",
+      quality: "good_enough",
       requestsPerMonth: 200_000,
       avgInputTokens: 2_000,
       avgOutputTokens: 300,
@@ -77,6 +86,8 @@ export const EXAMPLE_WORKLOAD: Workload = {
       id: "doc-summaries",
       label: "Nightly document summaries",
       modelId: "claude-sonnet-5-5",
+      taskType: "summarisation",
+      quality: "good_enough",
       requestsPerMonth: 30_000,
       avgInputTokens: 8_000,
       avgOutputTokens: 600,
@@ -85,7 +96,7 @@ export const EXAMPLE_WORKLOAD: Workload = {
       routableShare: 0,
     },
   ],
-  settings: { allowDowngrade: false, commitDiscount: false, growth: 1 },
+  settings: { commitDiscount: false, growth: 1 },
 };
 
 /** Read a saved workload. Anything missing or invalid gives the example workload. */
@@ -104,6 +115,8 @@ export function newLine(id: string): WorkloadLine {
     id,
     label: "New workload",
     modelId: "gpt-6.2-sol",
+    taskType: "chat",
+    quality: "good_enough",
     requestsPerMonth: 10_000,
     avgInputTokens: 1_000,
     avgOutputTokens: 200,
