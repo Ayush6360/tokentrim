@@ -1,14 +1,17 @@
 # Architecture
 
-TokenTrim is a Next.js (App Router) + TypeScript app. Today everything runs in the browser:
-no server routes, no database. The pricing math is plain TypeScript with no React in it, so it
+TokenTrim is a Next.js (App Router) + TypeScript app. The calculator runs entirely in the browser;
+the only server code is `/api/intake`, which turns a plain-English description into form lines with an LLM.
+There is no database yet. The pricing math is plain TypeScript with no React in it, so it
 is easy to test and can move to the server later without changes.
 
 ```
 src/
   app/page.tsx                 Server component: page shell, renders <Planner />
+  app/api/intake/route.ts      POST: plain-English description -> form lines (thin wrapper)
   components/
     Planner.tsx                Client component: reads the saved workload, builds the report
+    IntakeBox.tsx              "Describe it in words" box + the inferred badge
     WorkloadForm.tsx           The form (several workload lines + settings)
     Results.tsx                Headline numbers, per-line table, alternatives
     LeverChart.tsx             Savings by lever, as plain div bars
@@ -16,6 +19,13 @@ src/
     workload.ts                Zod schema for the form, example workload, safe parsing
     workloadStore.ts           localStorage store for useSyncExternalStore
     format.ts                  Money / percent formatting, clamping
+    intake/                    Plain-English intake (see PROMPTS.md)
+      schema.ts                What the LLM must return + request validation
+      prompt.ts                System prompt, built from the price table
+      toWorkload.ts            LLM answer -> clamped, validated form lines
+      extract.ts               The Claude call (behind a fake-able interface)
+      limits.ts                Per-IP rate limiter, daily spend cap
+      handle.ts                The route's logic, testable without Next.js
     pricing/
       types.ts                 ModelPrice type
       models.ts                Price table (6 providers x flagship/mid/small)
@@ -54,8 +64,15 @@ src/
 - **Validation at the edge.** Data from outside the code (localStorage today, an LLM and a database later)
   goes through zod before the engine sees it.
 
+## Plain-English intake
+
+`/api/intake` checks, cheapest first: is a key configured, is the text 10-2,000 characters, is this IP
+under 5 calls a minute and 30 a day, is today's spend under the cap. Only then does it call Claude with
+structured outputs and a 20 s timeout. The answer is clamped and validated, and guessed fields carry an
+"inferred" badge in the form until edited. Any failure returns a friendly message and leaves the form as it
+was. Limits live in server memory, so they reset on restart and are per instance. Details in PROMPTS.md.
+
 ## Not built yet
 
-- Plain-English intake through an LLM (Day 4).
 - Saving reports, email and share links (Day 5).
 - Long-context prices, off-peak (DeepSeek) and background/flex tiers (OpenAI).
