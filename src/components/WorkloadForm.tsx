@@ -3,7 +3,8 @@
 import { MODELS } from "@/lib/pricing/models";
 import type { ProviderId } from "@/lib/pricing/types";
 import { clamp } from "@/lib/format";
-import type { Settings, WorkloadLine } from "@/lib/workload";
+import type { GuessableField, Settings, WorkloadLine } from "@/lib/workload";
+import { InferredBadge } from "./IntakeBox";
 
 const PROVIDER_NAMES: Record<ProviderId, string> = {
   anthropic: "Anthropic",
@@ -29,6 +30,7 @@ interface Props {
 
 function NumberField(props: {
   label: string;
+  inferred?: boolean;
   hint?: string;
   value: number;
   max: number;
@@ -36,7 +38,10 @@ function NumberField(props: {
 }) {
   return (
     <label className="flex flex-col gap-1 text-xs font-medium text-zinc-600 dark:text-zinc-400">
-      {props.label}
+      <span>
+        {props.label}
+        {props.inferred && <InferredBadge />}
+      </span>
       <input
         type="number"
         min={0}
@@ -52,10 +57,17 @@ function NumberField(props: {
 }
 
 /** A 0-1 share shown to the user as 0-100%. */
-function ShareField(props: { label: string; hint: string; value: number; onChange: (value: number) => void }) {
+function ShareField(props: {
+  label: string;
+  inferred?: boolean;
+  hint: string;
+  value: number;
+  onChange: (value: number) => void;
+}) {
   return (
     <NumberField
       label={`${props.label} (%)`}
+      inferred={props.inferred}
       hint={props.hint}
       value={Math.round(props.value * 100)}
       max={100}
@@ -79,7 +91,14 @@ export function WorkloadForm(props: Props) {
       </div>
 
       {lines.map((line, index) => {
-        const set = (patch: Partial<WorkloadLine>) => props.onLineChange({ ...line, ...patch });
+        // Editing a field confirms it, so it loses its "inferred" badge.
+        const set = (patch: Partial<WorkloadLine>) =>
+          props.onLineChange({
+            ...line,
+            ...patch,
+            inferred: line.inferred?.filter((f) => !(f in patch)),
+          });
+        const guessed = (field: GuessableField) => line.inferred?.includes(field) ?? false;
         return (
           <fieldset
             key={line.id}
@@ -96,7 +115,10 @@ export function WorkloadForm(props: Props) {
               />
             </label>
             <label className="flex flex-col gap-1 text-xs font-medium text-zinc-600 dark:text-zinc-400">
-              Current model
+              <span>
+                Current model
+                {guessed("modelId") && <InferredBadge />}
+              </span>
               <select className={inputClass} value={line.modelId} onChange={(e) => set({ modelId: e.target.value })}>
                 {(Object.keys(PROVIDER_NAMES) as ProviderId[]).map((p) => (
                   <optgroup key={p} label={PROVIDER_NAMES[p]}>
@@ -112,18 +134,21 @@ export function WorkloadForm(props: Props) {
 
             <NumberField
               label="Requests per month"
+              inferred={guessed("requestsPerMonth")}
               value={line.requestsPerMonth}
               max={10_000_000_000}
               onChange={(v) => set({ requestsPerMonth: v })}
             />
             <NumberField
               label="Avg input tokens"
+              inferred={guessed("avgInputTokens")}
               value={line.avgInputTokens}
               max={2_000_000}
               onChange={(v) => set({ avgInputTokens: v })}
             />
             <NumberField
               label="Avg output tokens"
+              inferred={guessed("avgOutputTokens")}
               value={line.avgOutputTokens}
               max={1_000_000}
               onChange={(v) => set({ avgOutputTokens: v })}
@@ -132,18 +157,21 @@ export function WorkloadForm(props: Props) {
             <ShareField
               label="Repeated prompt"
               hint="Input that is the same every time (system prompt, shared docs)"
+              inferred={guessed("cacheableShare")}
               value={line.cacheableShare}
               onChange={(v) => set({ cacheableShare: v })}
             />
             <ShareField
               label="Can wait 24h"
               hint="Requests that don't need an instant answer"
+              inferred={guessed("batchableShare")}
               value={line.batchableShare}
               onChange={(v) => set({ batchableShare: v })}
             />
             <ShareField
               label="Simple requests"
               hint="Easy enough for the provider's small model"
+              inferred={guessed("routableShare")}
               value={line.routableShare}
               onChange={(v) => set({ routableShare: v })}
             />

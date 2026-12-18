@@ -4,6 +4,7 @@ import { useMemo, useSyncExternalStore } from "react";
 import { buildReport } from "@/lib/engine/report";
 import { newLine, type Workload } from "@/lib/workload";
 import { getServerSnapshot, getSnapshot, resetWorkload, saveWorkload, subscribe } from "@/lib/workloadStore";
+import { IntakeBox } from "./IntakeBox";
 import { Results } from "./Results";
 import { WorkloadForm } from "./WorkloadForm";
 
@@ -19,15 +20,18 @@ export function Planner() {
 
   return (
     <div className="grid gap-10 lg:grid-cols-2">
-      <WorkloadForm
-        lines={workload.lines}
-        settings={workload.settings}
-        onLineChange={(line) => update({ lines: workload.lines.map((l) => (l.id === line.id ? line : l)) })}
-        onAddLine={() => update({ lines: [...workload.lines, newLine(crypto.randomUUID())] })}
-        onRemoveLine={(id) => update({ lines: workload.lines.filter((l) => l.id !== id) })}
-        onSettingsChange={(settings) => update({ settings })}
-        onReset={resetWorkload}
-      />
+      <div className="flex flex-col gap-6">
+        <IntakeBox onLines={(lines) => update({ lines })} />
+        <WorkloadForm
+          lines={workload.lines}
+          settings={workload.settings}
+          onLineChange={(line) => update({ lines: workload.lines.map((l) => (l.id === line.id ? line : l)) })}
+          onAddLine={() => update({ lines: [...workload.lines, newLine(crypto.randomUUID())] })}
+          onRemoveLine={(id) => update({ lines: workload.lines.filter((l) => l.id !== id) })}
+          onSettingsChange={(settings) => update({ settings })}
+          onReset={resetWorkload}
+        />
+      </div>
       <Results report={report} growth={workload.settings.growth} />
     </div>
   );
