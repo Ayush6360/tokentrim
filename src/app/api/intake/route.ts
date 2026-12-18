@@ -1,4 +1,4 @@
-import { anthropicCaller } from "@/lib/intake/extract";
+import { callerFromEnv } from "@/lib/intake/callers";
 import { handleIntake } from "@/lib/intake/handle";
 import { DailySpendCap, RateLimiter } from "@/lib/intake/limits";
 
@@ -6,11 +6,7 @@ import { DailySpendCap, RateLimiter } from "@/lib/intake/limits";
 const perMinute = new RateLimiter(5, 60_000);
 const perDay = new RateLimiter(30, 24 * 60 * 60_000);
 const spendCap = new DailySpendCap(Number(process.env.INTAKE_DAILY_BUDGET_USD ?? 2));
-
-const hasCredentials = Boolean(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
-const caller = hasCredentials
-  ? anthropicCaller({ model: process.env.INTAKE_MODEL ?? "claude-opus-5-5", timeoutMs: 20_000 })
-  : null;
+const caller = callerFromEnv(process.env);
 
 // Both windows must allow the call. Checking per-minute first means a fast burst
 // is rejected without using up the client's daily allowance.
