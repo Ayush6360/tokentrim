@@ -23,7 +23,8 @@ src/
       schema.ts                What the LLM must return + request validation
       prompt.ts                System prompt, built from the price table
       toWorkload.ts            LLM answer -> clamped, validated form lines
-      extract.ts               The Claude call (behind a fake-able interface)
+      extract.ts               One intake call, behind a fake-able interface
+      callers/                 Gemini (free tier, default) and Claude; picked from env keys
       limits.ts                Per-IP rate limiter, daily spend cap
       handle.ts                The route's logic, testable without Next.js
     pricing/
@@ -67,8 +68,8 @@ src/
 ## Plain-English intake
 
 `/api/intake` checks, cheapest first: is a key configured, is the text 10-2,000 characters, is this IP
-under 5 calls a minute and 30 a day, is today's spend under the cap. Only then does it call Claude with
-structured outputs and a 20 s timeout. The answer is clamped and validated, and guessed fields carry an
+under 5 calls a minute and 30 a day, is today's spend under the cap. Only then does it call the LLM (Gemini by default, Claude
+if configured) with structured outputs and a 20 s timeout. The answer is clamped and validated, and guessed fields carry an
 "inferred" badge in the form until edited. Any failure returns a friendly message and leaves the form as it
 was. Limits live in server memory, so they reset on restart and are per instance. Details in PROMPTS.md.
 

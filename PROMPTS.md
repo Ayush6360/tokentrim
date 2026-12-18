@@ -5,9 +5,9 @@ TokenTrim makes one kind of LLM call: **plain-English intake**. A visitor types 
 
 | | |
 |---|---|
-| Where | `src/lib/intake/prompt.ts` (system prompt), `src/lib/intake/schema.ts` (output schema), `src/lib/intake/extract.ts` (the call) |
-| Model | `INTAKE_MODEL` env var, default `claude-opus-5-5`, effort `low` |
-| Output | Structured outputs (`output_config.format`) with a zod schema, so the reply is always JSON of the right shape |
+| Where | `src/lib/intake/prompt.ts` (system prompt), `src/lib/intake/schema.ts` (output schema), `src/lib/intake/callers/` (the API calls) |
+| Provider | `GEMINI_API_KEY` → Gemini 3.5 Flash-Lite (has a free tier). `ANTHROPIC_API_KEY` → Claude Opus 5.5 at effort `low`. `INTAKE_PROVIDER` / `INTAKE_MODEL` override. |
+| Output | Structured outputs with a schema built from zod (Claude: `output_config.format`; Gemini: `responseJsonSchema`), so the reply is JSON of the right shape |
 | Limits | 2,000 characters in, 4,000 tokens out, 20 s timeout, no automatic retries |
 
 ## The system prompt, part by part
@@ -42,19 +42,22 @@ what the form allows, replace nulls with defaults (and mark them inferred), then
 | Over 5 calls a minute or 30 a day per IP | `rate_limited` (429) | Wait a minute or use the form |
 | Today's spend cap reached (`INTAKE_DAILY_BUDGET_USD`, default $2) | `budget_exhausted` (503) | Use the form |
 | Took over 20 s | `timeout` (504) | Try again or use the form |
-| Model declined | `refused` (422) | Use the form (server-side fallbacks are on, so another model is tried first) |
+| Model declined or the answer was blocked | `refused` (422) | Use the form (on Claude, server-side fallbacks try another model first) |
 | Cut off, or JSON that fails our checks | `invalid_output` (502) | Add volumes and models, or use the form |
 | No workload found | `no_workload` (422) | Mention what you use the model for and how often |
 | Any other API error | `provider_error` (502) | Try again or use the form |
 
 In every case the existing form is left untouched.
 
-## Cost
+## Cost and provider choice
 
-Each call is priced from our own table (`callCostUsd`): roughly 2,000 input and 400 output tokens on Opus 5.5
-is about **$0.016**. The daily cap counts failed calls too, because they are billed.
-Switching `INTAKE_MODEL` to `claude-haiku-5-5` would cut that by about 40x; whether quality holds is a
-decision to test, not assume.
+The default is Gemini 3.5 Flash-Lite because it has a free tier, so the demo costs nothing to run.
+Trade-off: on Google's free tier, prompts may be used to improve Google's products (the paid tier says no),
+so the intake box tells visitors their text is sent to an AI model.
+
+Each call is priced from our own table (`callCostUsd`) at the paid rate, even on the free tier, so the
+daily cap still limits usage. Roughly 2,000 input and 400 output tokens is about $0.0016 on Flash-Lite and
+$0.016 on Claude Opus 5.5. The cap counts failed calls too, because they are billed.
 
 ## Tests
 
