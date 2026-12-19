@@ -4,10 +4,11 @@ export default function Home() {
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 px-4 py-10 sm:px-8">
       <header className="flex flex-col gap-2">
-        <h1 className="text-3xl font-semibold tracking-tight">TokenTrim</h1>
+        <p className="text-sm font-semibold tracking-tight">TokenTrim</p>
+        <h1 className="text-3xl font-semibold tracking-tight">Find out what your LLM API bill should cost.</h1>
         <p className="max-w-2xl text-zinc-600 dark:text-zinc-400">
-          Describe how you use LLM APIs today and see how much you could save with caching, batching, routing and
-          smaller models, using each provider&apos;s published prices.
+          Describe your workload in plain English. See cheaper models that meet your quality bar, the pricing levers
+          you&apos;re missing, and your savings in seconds.
         </p>
       </header>
       <Planner />
