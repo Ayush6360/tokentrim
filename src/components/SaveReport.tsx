@@ -78,7 +78,7 @@ export function SaveReport({ workload, report }: { workload: Workload; report: R
         <p className="mt-1">
           {state.emailed
             ? "We emailed you the link. "
-            : "We couldn't email you: this demo's free email plan only delivers to the site owner. "}
+            : "We couldn't send the email right now, but your report is saved. "}
           Your shareable report:{" "}
           <a href={state.url} className="break-all font-medium underline underline-offset-2">
             {state.url}

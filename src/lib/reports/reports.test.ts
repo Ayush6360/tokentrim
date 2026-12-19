@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { EXAMPLE_WORKLOAD } from "@/lib/workload";
-import { reportEmailHtml } from "./email";
+import { brevoSender, reportEmailHtml } from "./email";
 import { handleSaveReport, type SaveDeps } from "./handle";
 import { REPORT_ID_PATTERN, memoryStore, newReportId } from "./store";
 
@@ -99,5 +99,28 @@ describe("report ids and email", () => {
       "already efficient",
     );
     expect(reportEmailHtml({ to: "a@b.co", reportUrl: "https://t.test/r/x", monthlySaving: 500 })).toContain("$500");
+  });
+});
+
+describe("brevoSender", () => {
+  it("posts the email to Brevo with the verified sender", async () => {
+    const fetchImpl = vi.fn(async () => new Response("{}", { status: 201 }));
+    await brevoSender("k", "me@x.co", fetchImpl as unknown as typeof fetch)({
+      to: "a@b.co",
+      reportUrl: "https://t.test/r/x",
+      monthlySaving: 500,
+    });
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("https://api.brevo.com/v3/smtp/email");
+    const body = JSON.parse(String(init.body));
+    expect(body.sender.email).toBe("me@x.co");
+    expect(body.to).toEqual([{ email: "a@b.co" }]);
+  });
+
+  it("throws when Brevo refuses, so the page can say the email failed", async () => {
+    const fetchImpl = async () => new Response("bad sender", { status: 400 });
+    await expect(
+      brevoSender("k", "me@x.co", fetchImpl as typeof fetch)({ to: "a@b.co", reportUrl: "u", monthlySaving: 1 }),
+    ).rejects.toThrow(/400/);
   });
 });

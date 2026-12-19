@@ -39,10 +39,35 @@ export function resendSender(apiKey: string, from: string): EmailSender {
   };
 }
 
-/** No RESEND_API_KEY: skip sending (local development). */
+/**
+ * Brevo's transactional API. Unlike Resend without a domain, it can send to anyone
+ * from a single verified sender address (free plan: 300 emails a day).
+ */
+export function brevoSender(apiKey: string, fromEmail: string, fetchImpl: typeof fetch = fetch): EmailSender {
+  return async (email) => {
+    const res = await fetchImpl("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: { "api-key": apiKey, "content-type": "application/json", accept: "application/json" },
+      body: JSON.stringify({
+        sender: { name: "TokenTrim", email: fromEmail },
+        to: [{ email: email.to }],
+        subject: "Your TokenTrim LLM cost report",
+        htmlContent: reportEmailHtml(email),
+      }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!res.ok) throw new Error(`email failed: Brevo ${res.status} ${await res.text()}`);
+  };
+}
+
+/** No email key: skip sending (local development). */
 export const noEmail: EmailSender = async () => {};
 
+/** Brevo if configured (sends to anyone), else Resend (to the account owner only without a domain), else none. */
 export function senderFromEnv(): EmailSender {
-  const key = process.env.RESEND_API_KEY;
-  return key ? resendSender(key, process.env.EMAIL_FROM ?? "TokenTrim <onboarding@resend.dev>") : noEmail;
+  const brevo = process.env.BREVO_API_KEY;
+  const sender = process.env.EMAIL_SENDER;
+  if (brevo && sender) return brevoSender(brevo, sender);
+  const resend = process.env.RESEND_API_KEY;
+  return resend ? resendSender(resend, process.env.EMAIL_FROM ?? "TokenTrim <onboarding@resend.dev>") : noEmail;
 }
