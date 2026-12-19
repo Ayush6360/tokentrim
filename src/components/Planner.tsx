@@ -7,6 +7,7 @@ import { getServerSnapshot, getSnapshot, resetWorkload, saveWorkload, subscribe 
 import { IntakeBox } from "./IntakeBox";
 import { Results } from "./Results";
 import { ReviewPanel } from "./ReviewPanel";
+import { SaveReport } from "./SaveReport";
 import { WorkloadForm } from "./WorkloadForm";
 
 /**
@@ -36,7 +37,9 @@ export function Planner() {
       {workload.reviewPending ? (
         <ReviewPanel lines={workload.lines.length} onConfirm={() => update({ reviewPending: false })} />
       ) : (
-        <Results report={report} growth={workload.settings.growth} />
+        <Results report={report} growth={workload.settings.growth}>
+          <SaveReport workload={workload} report={report} />
+        </Results>
       )}
     </div>
   );

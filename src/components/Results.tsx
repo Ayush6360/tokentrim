@@ -48,33 +48,54 @@ function Stat({ label, value, sub }: { label: string; value: string; sub?: strin
 }
 
 /** Over $1k/month: point to Meterline. Under $50: say so honestly instead of inventing savings. */
-function Callout({ report }: { report: Report }) {
+function Callout({ report, shared }: { report: Report; shared: boolean }) {
+  const cta = (label: string) =>
+    shared ? null : (
+      <a href="#save-report" className="mt-2 inline-block font-medium underline underline-offset-2">
+        {label}
+      </a>
+    );
   if (report.saving > 1000) {
     return (
       <div className="rounded-lg border border-emerald-300 bg-emerald-50 p-4 text-sm dark:border-emerald-800 dark:bg-emerald-950/30">
-        <p className="font-semibold">You could save {money(report.saving * 12)} a year. Meterline can get you more.</p>
+        <p className="font-semibold">
+          {shared ? "This team" : "You"} could save {money(report.saving * 12)} a year. Meterline can get you more.
+        </p>
         <p className="mt-1">
           At this spend, Meterline&apos;s committed-use capacity typically adds about 20% off list on top of these
-          changes, and its routing gateway applies the model switches for you. Book a short call to see your numbers.
+          changes, and its routing gateway applies the model switches for you.
         </p>
+        {cta("Book a short call with Meterline")}
       </div>
     );
   }
   if (report.saving < 50) {
     return (
       <div className="rounded-lg border border-zinc-300 bg-zinc-50 p-4 text-sm dark:border-zinc-700 dark:bg-zinc-900">
-        <p className="font-semibold">Your setup is already efficient.</p>
+        <p className="font-semibold">{shared ? "This setup" : "Your setup"} is already efficient.</p>
         <p className="mt-1">
-          We found less than $50 a month to save, and we won&apos;t invent more. Prices drop often, so leave your email
-          and we&apos;ll tell you when they do for your stack.
+          We found less than $50 a month to save, and we won&apos;t invent more. Prices drop often.
         </p>
+        {cta("Tell me when prices drop for my stack")}
       </div>
     );
   }
   return null;
 }
 
-export function Results({ report, growth }: { report: Report; growth: number }) {
+export function Results({
+  report,
+  growth,
+  shared = false,
+  children,
+}: {
+  report: Report;
+  growth: number;
+  /** The public share page: no calls to action that only make sense for the owner. */
+  shared?: boolean;
+  /** Rendered at the end, e.g. the save form. */
+  children?: React.ReactNode;
+}) {
   return (
     <section aria-labelledby="results-heading" className="flex flex-col gap-6">
       <div>
@@ -94,7 +115,7 @@ export function Results({ report, growth }: { report: Report; growth: number }) 
         />
       </div>
 
-      <Callout report={report} />
+      <Callout report={report} shared={shared} />
 
       <div className="flex flex-col gap-2">
         <h3 className="font-medium">Where the savings come from</h3>
@@ -182,6 +203,7 @@ export function Results({ report, growth }: { report: Report; growth: number }) 
           </div>
         ))}
       </div>
+      {children}
     </section>
   );
 }
