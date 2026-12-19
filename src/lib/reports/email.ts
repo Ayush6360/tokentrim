@@ -1,0 +1,48 @@
+import { Resend } from "resend";
+import { money } from "@/lib/format";
+
+/*
+ * The transactional email: a link to the saved report.
+ * Sending is best effort: if it fails, the report is still saved and the
+ * page shows the link, so the user never loses their result.
+ */
+
+export interface ReportEmail {
+  to: string;
+  reportUrl: string;
+  monthlySaving: number;
+}
+
+export type EmailSender = (email: ReportEmail) => Promise<void>;
+
+export function reportEmailHtml({ reportUrl, monthlySaving }: ReportEmail): string {
+  const headline =
+    monthlySaving >= 50
+      ? `You could save about ${money(monthlySaving)} a month on your LLM API bill.`
+      : "Your LLM setup is already efficient. We'll tell you when prices drop for your stack.";
+  // reportUrl is built by us from a random id, never from user input.
+  return `<p>${headline}</p>
+<p><a href="${reportUrl}">Open your TokenTrim report</a></p>
+<p>The public link shows models, volumes and savings only, never your email or company.</p>`;
+}
+
+export function resendSender(apiKey: string, from: string): EmailSender {
+  const resend = new Resend(apiKey);
+  return async (email) => {
+    const { error } = await resend.emails.send({
+      from,
+      to: email.to,
+      subject: "Your TokenTrim LLM cost report",
+      html: reportEmailHtml(email),
+    });
+    if (error) throw new Error(`email failed: ${error.message}`);
+  };
+}
+
+/** No RESEND_API_KEY: skip sending (local development). */
+export const noEmail: EmailSender = async () => {};
+
+export function senderFromEnv(): EmailSender {
+  const key = process.env.RESEND_API_KEY;
+  return key ? resendSender(key, process.env.EMAIL_FROM ?? "TokenTrim <onboarding@resend.dev>") : noEmail;
+}
