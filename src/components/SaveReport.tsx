@@ -77,7 +77,7 @@ export function SaveReport({ workload, report }: { workload: Workload; report: R
         <p className="font-semibold">Saved.</p>
         <p className="mt-1">
           {state.emailed
-            ? "We emailed you the link. "
+            ? "We emailed you the link (it can take a minute; check your spam folder if you don't see it). "
             : "We couldn't send the email right now, but your report is saved. "}
           Your shareable report:{" "}
           <a href={state.url} className="break-all font-medium underline underline-offset-2">
