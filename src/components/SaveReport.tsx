@@ -76,7 +76,10 @@ export function SaveReport({ workload, report }: { workload: Workload; report: R
       <div id="save-report" className="rounded-lg border border-zinc-200 p-4 text-sm dark:border-zinc-800">
         <p className="font-semibold">Saved.</p>
         <p className="mt-1">
-          {state.emailed ? "We emailed you the link. " : ""}Your shareable report:{" "}
+          {state.emailed
+            ? "We emailed you the link. "
+            : "We couldn't email you: this demo's free email plan only delivers to the site owner. "}
+          Your shareable report:{" "}
           <a href={state.url} className="break-all font-medium underline underline-offset-2">
             {state.url}
           </a>
