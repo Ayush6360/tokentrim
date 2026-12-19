@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { siteUrl } from "@/lib/site";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -12,9 +13,15 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const description =
+  "See how much you could save on your LLM API bill with caching, batching, routing and cheaper models that meet your quality bar.";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl()),
   title: "TokenTrim: LLM API cost optimizer",
-  description: "See how much you could save on your LLM API bill with caching, batching, routing and smaller models.",
+  description,
+  openGraph: { title: "TokenTrim: LLM API cost optimizer", description, type: "website" },
+  twitter: { card: "summary_large_image", title: "TokenTrim: LLM API cost optimizer", description },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
