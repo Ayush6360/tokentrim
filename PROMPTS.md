@@ -75,6 +75,11 @@ $0.016 on Claude Opus 5.5. The cap counts failed calls too, because they are bil
 - **Trusting structured outputs for values.** A schema with ranges would make the model's job harder and still
   wouldn't stop a share of 1.7 from a provider that ignores ranges. The schema sent to the model only fixes the
   shape; `toWorkload.ts` clamps and validates afterwards, with tests for out-of-range numbers.
+- **Trusting the model's own "guessed" list for volumes.** In live testing, "1000 invoices a working day,
+  4 weeks a month, 3 calls each" came back as 6,000 requests instead of 60,000, and it was not marked as a guess,
+  even though the model's note described the right math. Now `toWorkload.ts` checks the monthly volume against the
+  numbers in the description: if it isn't a stated number, or a stated number per day (x30) or per week (x4.33),
+  the model computed it, so it is marked inferred and the review step asks the user to check it.
 - **Letting the model guess quality.** If the model picked "cheapest that works" for a vague description, the
   engine would recommend weaker models the visitor never agreed to. So quality is null unless stated, and the
   default is "good enough", marked as inferred.
