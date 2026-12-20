@@ -8,20 +8,20 @@ public share pages with their preview images.
 
 ```mermaid
 flowchart LR
-  U[Visitor's browser] -->|types or describes workload| P[Planner page<br/>form + live results]
+  U["Visitor browser"] -->|types or describes workload| P["Planner page<br/>form + live results"]
   P <-->|save / read| LS[(localStorage)]
-  P -->|POST description| I[/api/intake/]
+  P -->|POST description| I["/api/intake"]
   I -->|checks: length, rate limit, daily cap| I
-  I -->|structured JSON request| G[Gemini 3.5 Flash-Lite<br/>or Claude]
+  I -->|structured JSON request| G["Gemini 3.5 Flash-Lite<br/>or Claude"]
   G -->|JSON lines| I
   I -->|clamped, zod-validated lines<br/>with inferred flags| P
-  P -->|review, then| E[Cost engine<br/>pure TypeScript]
+  P -->|review, then| E["Cost engine<br/>pure TypeScript"]
   E --> P
-  P -->|POST email + workload| R[/api/reports/]
-  R -->|workload| DBR[(Supabase: reports)]
-  R -->|email, company, role| DBL[(Supabase: leads)]
-  R -->|report link| M[Brevo / Resend]
-  S[/r/:id share page<br/>+ opengraph-image/] -->|reads only| DBR
+  P -->|POST email + workload| R["/api/reports"]
+  R -->|workload| DBR[("Supabase: reports")]
+  R -->|email, company, role| DBL[("Supabase: leads")]
+  R -->|report link| M["Brevo / Resend"]
+  S["/r/:id share page<br/>+ opengraph-image"] -->|reads only| DBR
   X[Someone opening a shared link] --> S
 ```
 
