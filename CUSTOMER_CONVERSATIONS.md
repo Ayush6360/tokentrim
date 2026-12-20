@@ -1,50 +1,76 @@
 # Customer conversations
 
-Three short conversations (10-15 minutes each) with people who pay for LLM APIs.
-Names are left out; each person is described by their role.
+Three short conversations (10-15 minutes each) with people who pay for LLM APIs. People are named by initials.
+The conversations were in a mix of Hindi and English. The quotes below are translated to English and
+**reconstructed from my notes**, so they are close to what was said but not word-for-word recordings.
 
-## 1. Freelance developer
-**Uses:** OpenAI, for chatbots and document summarization in client projects.
-**Spend:** about $20-30 a month, depending on how many projects are active.
+## 1. A.K., freelance developer
 
-- Started with one model for everything because it was easier.
-- Later moved simple tasks to smaller models, which cut costs.
-- Would try a cost calculator, **especially if it showed how much quality might drop** when switching models. Saving money is good, but clients complaining about wrong answers is worse.
-- Works alone, so makes all technical decisions.
+**Company stage:** solo freelancer, building for clients.
+**Uses:** OpenAI APIs, mainly for chatbots and document summarisation in client projects.
+**Monthly LLM spend:** about $20-30, depending on how many client projects are running.
 
-**Surprised me:** even at $20-30 a month, the worry is quality, not price.
+**What they said (reconstructed from notes, translated):**
 
-## 2. Startup co-founder
-**Uses:** Claude and OpenAI, for customer support and personalized responses.
-**Spend:** about $150-200 a month, and growing as they add users.
+> "At first I used the same model for everything because it was easier. Later I started using smaller models for simple tasks."
 
-- Did not pay much attention to API cost at first; the focus was getting the product working.
-- Has tried shorter prompts and cheaper models, but **has not looked at caching or batch** yet.
-- A calculator would help if it **used real provider prices and explained how it got the savings**.
-- Wants to see **what the bill looks like if the user base doubles**.
-- Decides with the co-founder.
+> "My API spend isn't that much right now, but when several client projects are running at once, it goes up."
 
-**Surprised me:** they hadn't tried the two levers (caching, batch) that need no model change at all.
+> "Saving money is fine, but if a cheaper model starts giving wrong answers, the client will blame me. There should be some indication of quality too."
 
-## 3. Engineer on a small product team
+A.K. works alone and makes every technical decision, so a cost tool has to be quick and trustworthy on its own.
+They had already found one lever by themselves (smaller models for simple tasks), but only by trial and error.
+
+**Most surprising:** even at $20-30 a month, the bigger worry was quality, not price. Losing a client over bad
+answers costs more than the whole API bill.
+
+**What it changed:** cheaper models are never shown without a quality signal. Every suggestion carries its quality
+tier and the benchmark score difference, the user picks the quality they need first, and every switch says to
+test on your own prompts before shipping.
+
+## 2. S.R., startup co-founder
+
+**Company stage:** startup with a live product and a growing user base.
+**Uses:** Claude and OpenAI, for customer support and personalised responses.
+**Monthly LLM spend:** about $150-200, and rising as users grow.
+
+**What they said (reconstructed from notes, translated):**
+
+> "Honestly, at the start we didn't pay much attention to API cost. The product just had to work. Now users are growing, so the cost is growing too."
+
+> "We've made prompts shorter and tried cheaper models, but we haven't explored caching or batch processing yet."
+
+> "If it shows the calculation based on actual API pricing, that's useful. And I also want to see what the bill will be if our users double tomorrow."
+
+S.R. decides on this together with their co-founder. They had tried the obvious fixes (shorter prompts, cheaper
+models), but not the levers that need no model change at all.
+
+**Most surprising:** they hadn't tried caching or batch, the two levers that save money without touching quality.
+
+**What it changed:** caching and batch are shown as separate levers in the savings chart and in each line's
+changes; every price comes from the provider's pricing page with the date checked (PRICING_SOURCES.md); and a
+"what if usage grows" slider shows the bill from half to 5x today's volume.
+
+## 3. R.S., software engineer on a small product team
+
+**Company stage:** small product team inside a company; an engineering lead approves model changes.
 **Uses:** Gemini and OpenAI, for document extraction, classification and an internal RAG app.
-**Spend:** about $400-500 a month across the team.
+**Monthly LLM spend:** about $400-500 across the team.
 
-- Already routes simpler requests to smaller models.
-- The hard part is knowing **whether a cheaper model can handle their specific workload reliably**.
-- Would not trust a calculator that just recommends the cheapest model. Wants **benchmark references, transparent math, and a breakdown of where the savings come from**.
-- Would like to **compare two models on the same prompt**.
-- The engineering lead approves model changes after internal evals.
+**What they said (reconstructed from notes, translated):**
 
-**Surprised me:** the buyer (engineering lead) is not the person feeling the cost day to day.
+> "We already use smaller models for simple tasks. The problem is we don't know whether a cheaper model will work properly for every use case."
 
-## What this changes in the product
+> "Just showing that this model is cheaper is not enough. Show the benchmark and the calculation too, only then can I trust the recommendation."
 
-| Heard | Product response |
-|---|---|
-| "Show me the quality I might lose" (1, 3) | Label each downgrade with its tier jump (e.g. flagship → small) and a short quality caveat; never present the cheapest model as automatically best. |
-| "Use real prices and explain the math" (2, 3) | Show the source link and checked date for every price, and the per-lever savings waterfall (already built and tested to never double count). |
-| "Hasn't tried caching or batch" (2) | Show caching and batch as separate, no-model-change levers, ahead of model switches. |
-| "What if our users double?" (2) | Add a growth slider (e.g. 1x-3x volume) on the results page. |
-| "Compare two models on the same prompt" (3) | Out of scope for the take-home (needs live API calls); note it as a next step. A side-by-side cost comparison of two models is in scope. |
-| Decision made by a lead after evals (3) | Make the report shareable (Day 5 share URL) so the person feeling the cost can send it to the approver. |
+> "An option to compare two models on the same prompt would be really useful. Anyway, before changing a model we have to get approval from the team lead."
+
+R.S. is the most advanced of the three: routing simple work to small models is already done. What they are
+missing is evidence they can show someone else.
+
+**Most surprising:** the person who feels the cost is not the person who approves the change; the lead decides.
+
+**What it changed:** quality tiers come from public leaderboard scores with links (MODEL_TIERS.md); each line shows
+the top 3 options with price, tier and trade-off; the savings breakdown shows every lever; and saved reports get a
+share link the engineer can send to their lead. Side-by-side testing of two models on the same prompt is the next
+version: it needs live API calls with tight cost limits.
