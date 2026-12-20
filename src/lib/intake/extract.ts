@@ -62,7 +62,7 @@ export async function extractWorkload(
   if (parsed.data.lines.length === 0) return { ok: false, reason: "no_workload", costUsd };
 
   try {
-    return { ok: true, lines: toWorkloadLines(parsed.data, makeId), note: parsed.data.note, costUsd };
+    return { ok: true, lines: toWorkloadLines(parsed.data, makeId, text), note: parsed.data.note, costUsd };
   } catch {
     return { ok: false, reason: "invalid_output", costUsd };
   }

@@ -1,6 +1,6 @@
 # Tests
 
-76 automated tests in 10 files, run with [Vitest](https://vitest.dev). All of them run on every push to `main` in GitHub Actions (`.github/workflows/ci.yml`), together with lint and type-check.
+80 automated tests in 10 files, run with [Vitest](https://vitest.dev). All of them run on every push to `main` in GitHub Actions (`.github/workflows/ci.yml`), together with lint and type-check.
 
 ## How to run
 
@@ -19,7 +19,7 @@ The tests need no API keys or network: the LLM, the database and the email servi
 |---|---|
 | At least 5 on the cost engine | 28 in `src/lib/engine/` |
 | One proving levers aren't double-counted | `waterfall.test.ts` > *lever savings add up to exactly list cost minus final cost*, and `report.test.ts` > *per-lever totals add up to the total saving* |
-| At least 2 validating LLM output | `intake.test.ts`: *keeps stated values and marks guessed ones as inferred*, *clamps out-of-range numbers instead of trusting the model*, *handles a refusal, a cut-off reply and junk JSON*, and more (18 in the file) |
+| At least 2 validating LLM output | `intake.test.ts`: *keeps stated values and marks guessed ones as inferred*, *clamps out-of-range numbers instead of trusting the model*, *handles a refusal, a cut-off reply and junk JSON*, *marks a volume the model computed itself as inferred*, and more (22 in the file) |
 
 ## Every test, by file
 
@@ -92,9 +92,9 @@ Price table sanity: 6 providers, unique ids, cache and batch never above input p
 - price table › uses a real YYYY-MM-DD date once a row is verified
 - price table › throws on an unknown model id
 
-### `src/lib/intake/intake.test.ts` (18)
+### `src/lib/intake/intake.test.ts` (22)
 
-**LLM output validation** and the intake route: inferred flags, defaults, clamping bad numbers, timeout, refusal, cut-off and junk JSON, cost counting, rate limit, daily cap, input checks, prompt contents.
+**LLM output validation** and the intake route: inferred flags, defaults, clamping bad numbers, checking the monthly volume against the description, timeout, refusal, cut-off and junk JSON, cost counting, rate limit, daily cap, input checks, prompt contents.
 
 - toWorkloadLine › keeps stated values and marks guessed ones as inferred
 - toWorkloadLine › fills nulls with defaults and marks them inferred
@@ -114,6 +114,10 @@ Price table sanity: 6 providers, unique ids, cache and batch never above input p
 - handleIntake › stops calling the model once the daily budget is used up
 - system prompt › lists every model id the form accepts
 - system prompt › tells the model to treat the description as data
+- checking the monthly volume against the description › reads numbers written with commas, k and million
+- checking the monthly volume against the description › trusts a volume the user stated per month, per day or per week
+- checking the monthly volume against the description › marks a volume the model computed itself as inferred (the 6,000 vs 60,000 invoice case)
+- checking the monthly volume against the description › leaves a stated volume unmarked
 
 ### `src/lib/intake/callers/callers.test.ts` (5)
 
