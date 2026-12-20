@@ -78,6 +78,8 @@ There was a point where Claude suggested using Resend for sending reports withou
 
 ## 5. Self-rating
 
+These are my honest ratings for this week, based on how the project actually went.
+
 - **Discipline — 8/10:** I followed a daily development plan, maintained a build log and completed most of the requirements within the given time, although I could have tested the integrations earlier.
 - **Code quality — 8/10:** I focused on modular code, proper validation and automated testing, but there is still room to improve some edge cases.
 - **Design sense — 7/10:** I tried to keep the website clean, responsive and easy to understand, but I think the interface could be improved further with actual user feedback.
