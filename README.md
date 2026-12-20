@@ -8,7 +8,7 @@ models that still meet your quality need for that task, the pricing levers you'r
 batch, routing, committed capacity), and your monthly and yearly savings. It's built for founding engineers
 and CTOs at small startups whose API bill just jumped, and it doubles as a lead source for Meterline.
 
-**Demo video:** _link added before submission_
+**Demo video (1:41):** https://youtu.be/OmGuMf2L8XY
 
 ## Screenshots
 
