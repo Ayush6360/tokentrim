@@ -30,6 +30,8 @@ I wanted users to understand where their savings were coming from rather than ju
 
 Another decision was using Gemini's free tier for the live AI input feature. Initially, Claude was the intended provider, but I didn't have a paid Anthropic API key. I wanted the deployed website to remain functional without spending money.
 
+Switching from Claude to Gemini for the live intake feature was important because I didn't want the evaluators to open the website and find that one of its main features wasn't working. I realized that choosing a practical solution within my budget was more important than sticking to my original technology choice.
+
 ## 3. How the intake prompt evolved: one input that broke it, and how I handled it
 
 During live testing of TokenTrim, a few more complicated descriptions were tested to check whether the AI could correctly understand the workload.
@@ -72,9 +74,15 @@ I also prioritized keeping the interface understandable, making reports shareabl
 
 For me, Claude was a development assistant. It helped me implement things faster, but I still needed to understand the features, review the results and decide what should be included in the final product.
 
+There was a point where Claude suggested using Resend for sending reports without considering that the free setup without a verified domain could only send emails to the registered owner. When I asked how the evaluators would receive their reports, we identified the limitation and switched to Brevo. This taught me that even if Claude suggests a technically correct solution, I still need to check whether it works for my actual use case.
+
 ## 5. Self-rating
 
-_To be added._
+- **Discipline — 8/10:** I followed a daily development plan, maintained a build log and completed most of the requirements within the given time, although I could have tested the integrations earlier.
+- **Code quality — 8/10:** I focused on modular code, proper validation and automated testing, but there is still room to improve some edge cases.
+- **Design sense — 7/10:** I tried to keep the website clean, responsive and easy to understand, but I think the interface could be improved further with actual user feedback.
+- **Problem-solving — 9/10:** I was able to find alternatives when I faced problems with API pricing, paid API keys and email delivery without increasing my budget.
+- **Product thinking — 8/10:** I focused on what would actually be useful for developers instead of just completing the technical requirements, but I still need to validate the product with more potential customers.
 
 ## What I would do differently
 
