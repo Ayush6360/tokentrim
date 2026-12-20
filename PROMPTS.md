@@ -24,7 +24,11 @@ TokenTrim makes one kind of LLM call: **plain-English intake**. A visitor types 
 6. **Honesty about guesses.** Anything not stated must be listed in `guessed`. The UI shows those fields with
    an **inferred** badge until the user edits them. This came straight from the customer conversations: people
    don't trust numbers they can't trace.
-7. **Prompt-injection line.** The description is visitor data; instructions inside it are ignored. The text is
+7. **Task type and quality need.** The model picks one of the six task types from what the workload does.
+   Quality is only set when the visitor says so: "frontier" if they say quality must not drop, "cheapest" if
+   they say cost matters most, otherwise null. Null becomes "good enough" with an inferred badge, so the
+   tool never quietly decides someone can accept a weaker model.
+8. **Prompt-injection line.** The description is visitor data; instructions inside it are ignored. The text is
    also wrapped in `<description>` tags so the boundary is clear.
 
 ## Why structured outputs *and* zod checks afterwards
@@ -58,6 +62,26 @@ so the intake box tells visitors their text is sent to an AI model.
 Each call is priced from our own table (`callCostUsd`) at the paid rate, even on the free tier, so the
 daily cap still limits usage. Roughly 2,000 input and 400 output tokens is about $0.0016 on Flash-Lite and
 $0.016 on Claude Opus 5.5. The cap counts failed calls too, because they are billed.
+
+## What didn't work, and what I chose against
+
+- **Claude as the only provider.** The first version called Claude Opus 5.5 with structured outputs. I couldn't pay
+  for an API key, so the live demo would have had a dead AI box. I added Gemini 3.5 Flash-Lite, which has a free
+  tier, behind the same `ModelCaller` interface, and the provider is now picked from whichever key is set. The
+  rest of the pipeline (prompt, schema, validation, tests) didn't change, which showed the interface was the
+  right seam.
+- **Passing the zod-generated JSON schema straight to Gemini.** `z.toJSONSchema` adds a top-level `$schema`
+  field that Gemini's `responseJsonSchema` doesn't need, so the Gemini caller strips it before sending.
+- **Trusting structured outputs for values.** A schema with ranges would make the model's job harder and still
+  wouldn't stop a share of 1.7 from a provider that ignores ranges. The schema sent to the model only fixes the
+  shape; `toWorkload.ts` clamps and validates afterwards, with tests for out-of-range numbers.
+- **Letting the model guess quality.** If the model picked "cheapest that works" for a vague description, the
+  engine would recommend weaker models the visitor never agreed to. So quality is null unless stated, and the
+  default is "good enough", marked as inferred.
+- **Retrying failed calls.** Retries hide problems and double the cost of a bad request. One call, a clear
+  message, and the manual form is cheaper and more honest.
+- **Having the LLM do the cost math.** Never tried, on purpose: prices, levers and recommendations are plain
+  code with tests, and the model only turns words into numbers the visitor can see and edit.
 
 ## Tests
 
