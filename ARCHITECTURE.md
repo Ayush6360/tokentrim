@@ -1,79 +1,115 @@
 # Architecture
 
-TokenTrim is a Next.js (App Router) + TypeScript app. The calculator runs entirely in the browser;
-the only server code is `/api/intake`, which turns a plain-English description into form lines with an LLM.
-There is no database yet. The pricing math is plain TypeScript with no React in it, so it
-is easy to test and can move to the server later without changes.
+TokenTrim is a Next.js 16 (App Router) + TypeScript app deployed on Vercel. The calculator runs in the
+browser; the server does three things: plain-English intake (one LLM call), saving a report, and serving
+public share pages with their preview images.
+
+## System diagram
+
+```mermaid
+flowchart LR
+  U[Visitor's browser] -->|types or describes workload| P[Planner page<br/>form + live results]
+  P <-->|save / read| LS[(localStorage)]
+  P -->|POST description| I[/api/intake/]
+  I -->|checks: length, rate limit, daily cap| I
+  I -->|structured JSON request| G[Gemini 3.5 Flash-Lite<br/>or Claude]
+  G -->|JSON lines| I
+  I -->|clamped, zod-validated lines<br/>with inferred flags| P
+  P -->|review, then| E[Cost engine<br/>pure TypeScript]
+  E --> P
+  P -->|POST email + workload| R[/api/reports/]
+  R -->|workload| DBR[(Supabase: reports)]
+  R -->|email, company, role| DBL[(Supabase: leads)]
+  R -->|report link| M[Brevo / Resend]
+  S[/r/:id share page<br/>+ opengraph-image/] -->|reads only| DBR
+  X[Someone opening a shared link] --> S
+```
+
+## Data flow: from a sentence to a shared report
+
+1. **Describe.** The visitor types e.g. "support chatbot on GPT, about 3,000 chats a day, long system prompt".
+2. **Intake.** `/api/intake` rejects the request early if the text is outside 10-2,000 characters, the IP is
+   over 5 calls a minute or 30 a day, or today's spend cap is used up. Otherwise it calls the model with a
+   JSON schema and a 20 s timeout (`src/lib/intake/`).
+3. **Validate.** The reply is checked twice: the provider enforces the JSON shape, then `toWorkload.ts` clamps
+   every number to the form's limits, fills missing values with defaults, and runs the form's own zod schema.
+   Anything the model guessed is marked *inferred*.
+4. **Review.** The lines replace the form and a review panel hides the results until the visitor confirms.
+5. **Calculate.** `buildReport` (pure TypeScript, no AI) prices each line, picks the cheapest model that meets
+   the quality tier for its task (`src/lib/quality/tiers.ts`), plans the levers and runs the savings waterfall.
+   Results update on every keystroke; the workload is saved in `localStorage`.
+6. **Save.** The visitor leaves an email. `/api/reports` validates it, checks a honeypot and a per-IP rate limit,
+   writes the workload to `reports` and the person to `leads`, then emails the link (best effort).
+7. **Share.** `/r/<id>` rebuilds the report from the stored workload with the same engine, so it always matches
+   the math. `opengraph-image.tsx` draws the yearly saving into a 1200×630 preview; Twitter card tags point to it.
+
+## Code layout
 
 ```
 src/
-  app/page.tsx                 Server component: page shell, renders <Planner />
-  app/api/intake/route.ts      POST: plain-English description -> form lines (thin wrapper)
-  components/
-    Planner.tsx                Client component: reads the saved workload, builds the report
-    IntakeBox.tsx              "Describe it in words" box + the inferred badge
-    WorkloadForm.tsx           The form (several workload lines + settings)
-    Results.tsx                Headline numbers, per-line table, alternatives
-    LeverChart.tsx             Savings by lever, as plain div bars
+  app/
+    page.tsx                     Home: headline + <Planner />
+    api/intake/route.ts          Plain-English intake (thin wrapper around lib/intake/handle.ts)
+    api/reports/route.ts         Save a report (thin wrapper around lib/reports/handle.ts)
+    r/[id]/page.tsx              Public shared report + metadata (OG / Twitter)
+    r/[id]/opengraph-image.tsx   Generated link preview
+  components/                    Planner, IntakeBox, ReviewPanel, WorkloadForm, Results, LeverChart, SaveReport
   lib/
-    workload.ts                Zod schema for the form, example workload, safe parsing
-    workloadStore.ts           localStorage store for useSyncExternalStore
-    format.ts                  Money / percent formatting, clamping
-    intake/                    Plain-English intake (see PROMPTS.md)
-      schema.ts                What the LLM must return + request validation
-      prompt.ts                System prompt, built from the price table
-      toWorkload.ts            LLM answer -> clamped, validated form lines
-      extract.ts               One intake call, behind a fake-able interface
-      callers/                 Gemini (free tier, default) and Claude; picked from env keys
-      limits.ts                Per-IP rate limiter, daily spend cap
-      handle.ts                The route's logic, testable without Next.js
-    pricing/
-      types.ts                 ModelPrice type
-      models.ts                Price table (6 providers x flagship/mid/small)
-    engine/
-      currentCost.ts           List-price cost of one workload line
-      levers.ts                costWithPlan(): one cost with all levers applied together
-      waterfall.ts             Savings per lever, adding up exactly to the total
-      report.ts                Whole form -> report (plans, totals, alternatives)
+    workload.ts                  Zod schema for the form; validates anything from outside the code
+    pricing/models.ts            Price table: 6 providers, 16 models, each row with source date
+    quality/tiers.ts             Arena scores → tier per task type; what each quality need allows
+    engine/                      currentCost, levers, waterfall, report, reason (no React, no AI)
+    intake/                      Prompt, schema, callers (Gemini / Claude), limits, handler
+    reports/                     Save schema, store (Supabase or memory), email (Brevo / Resend), handler
+supabase/schema.sql              The two tables, with row-level security on
 ```
 
-## Data flow
+Route files are thin: each `handle.ts` takes its dependencies (model caller, store, email sender, rate limiter)
+as arguments, so the logic is tested without Next.js, network or keys.
 
-1. **Input.** The user edits the form. Every change is saved to `localStorage` (`workloadStore.ts`).
-2. **Read back.** `Planner` reads the saved value with React's `useSyncExternalStore`. On the server
-   (and during hydration) it renders the example workload; in the browser it renders what was saved.
-   Anything read from storage is checked with zod (`parseWorkload`). Bad or old data falls back to the example.
-3. **Plan.** `buildReport` turns each line into a lever plan (`planFor`):
-   - *Route*: the "simple requests" share goes to the same provider's small model.
-   - *Cache*: the "repeated prompt" share, with an assumed 80% hit rate.
-   - *Batch*: the "can wait 24h" share.
-   - *Downgrade* (opt-in): one tier down at the same provider.
-   - *Commit* (opt-in): 20% off.
-4. **Price.** `savingsWaterfall` switches the levers on one at a time and records each saving.
-   Each step works on what the previous steps left, so per-lever savings add up exactly to the total.
-5. **Show.** `Results` shows the totals, the lever chart, each line's changes in plain English,
-   and the 3 cheapest same-size models at other providers.
+## Why this stack
 
-## Key decisions
+- **Next.js + React.** One project gives the interactive calculator, the API routes that keep keys on the server,
+  server-rendered share pages with dynamic metadata, and Open Graph images, all deployed in one step on Vercel.
+  The share page and its preview image are the growth loop, and they need server rendering to work in link previews.
+- **TypeScript (strict) + zod.** The money math has to be right, and data arrives from four untrusted places
+  (localStorage, the LLM, the request body, the database). One zod schema checks all of them.
+- **Tailwind, no component library, no chart library.** The lever chart is a few divs. Less JavaScript is part of
+  why Lighthouse performance is 99 on mobile.
+- **Supabase.** Real Postgres with a free tier, and Vercel's marketplace wires its keys in without them passing
+  through anyone's hands.
+- **Vitest.** Fast, TypeScript-native, and the engine has no framework code to mock.
 
-- **One page, live results.** The results update as you type, so there is no separate results
-  route or "submit" step yet. A shareable results URL comes on Day 5.
-- **No double counting by construction.** We never add up savings computed separately; see `waterfall.ts`.
-- **Quality-sensitive levers are opt-in or caveated.** Downgrade is off by default, and every routing
-  or downgrade suggestion says to test quality first. All three customer conversations asked for this.
-- **No chart library.** The lever chart is a handful of divs: less JavaScript, and easy to read.
-- **Validation at the edge.** Data from outside the code (localStorage today, an LLM and a database later)
-  goes through zod before the engine sees it.
+## Keeping LLM cost and latency bounded
 
-## Plain-English intake
+- **One call per intake, no retries**, 4,000 output tokens max, 20 s timeout. The cheapest checks run first, so
+  bad or abusive requests never reach the model.
+- **Small, cheap model.** Gemini 3.5 Flash-Lite. A typical call (~2,000 in, ~400 out) costs about $0.0016 at
+  paid rates.
+- **Per-IP limits:** 5 calls a minute, 30 a day.
+- **Daily spend cap:** every call, including failed ones, is priced from our own table and added to a daily total.
+  At `INTAKE_DAILY_BUDGET_USD` (default $2) the route stops calling the model and tells visitors to use the form.
+- **The hard ceiling is the key itself.** The rate limiter and cap live in server memory, so each Vercel instance
+  keeps its own count and they reset on a cold start. On its own that could not promise "never more than $5 a
+  day". The deployed key is a Gemini free-tier key on a Google project without billing, so Google cannot charge
+  it at all; when free-tier quota runs out, calls fail and the manual form takes over. With a paid key, the next
+  step is moving the counters to a shared store (see below) and setting a budget alert at the provider.
 
-`/api/intake` checks, cheapest first: is a key configured, is the text 10-2,000 characters, is this IP
-under 5 calls a minute and 30 a day, is today's spend under the cap. Only then does it call the LLM (Gemini by default, Claude
-if configured) with structured outputs and a 20 s timeout. The answer is clamped and validated, and guessed fields carry an
-"inferred" badge in the form until edited. Any failure returns a friendly message and leaves the form as it
-was. Limits live in server memory, so they reset on restart and are per instance. Details in PROMPTS.md.
+## What I'd change for 10,000 reports a day
 
-## Not built yet
+10,000 saved reports a day is about 7 a minute on average, maybe 50 a minute at peak. Postgres handles that
+easily; the weak points are the in-memory parts and the LLM.
 
-- Saving reports, email and share links (Day 5).
-- Long-context prices, off-peak (DeepSeek) and background/flex tiers (OpenAI).
+1. **Shared rate limits and spend cap.** Move the counters from memory to Redis (Upstash) or a Postgres table with
+   atomic increments, so limits hold across every serverless instance.
+2. **Cache intake answers.** Many descriptions are near-duplicates ("support bot on GPT"). Hash the normalised text
+   and reuse the answer for a day; it cuts both cost and latency.
+3. **Paid LLM tier with a budget.** At maybe 30% of visitors using intake, 3,000+ calls a day is ~$5/day on
+   Flash-Lite. Move to the paid tier (which also keeps prompts out of training), with a provider-side budget alert.
+4. **Cache share pages.** A saved report never changes, so render `/r/<id>` and its image once and cache them at the
+   edge with `use cache`, instead of reading the database on every view. Shared links are read far more than written.
+5. **Email through a queue.** Send emails from a background job with retries instead of inside the request, and use a
+   verified domain for deliverability.
+6. **Analytics events** for the funnel in METRICS.md, written to a separate table or tool, not the hot path.
+7. **Database housekeeping:** an index on `leads.created_at` for the sales team's queries, and a retention policy for
+   reports nobody has opened in a year.
